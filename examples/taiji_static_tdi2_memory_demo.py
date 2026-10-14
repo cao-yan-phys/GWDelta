@@ -531,6 +531,10 @@ def plot_outputs(
 
     freqs = spectra["freqs"]
     mask = spectra["mask"]
+    from plot_style import configure_latin_modern
+    configure_latin_modern()
+    plt.rcParams.update({"font.size": 16, "axes.labelsize": 16, "legend.fontsize": 12,
+                         "xtick.labelsize": 14, "ytick.labelsize": 14})
     fig, axes = plt.subplots(2, 2, figsize=(12.0, 8.0), constrained_layout=True)
     axes[0, 0].plot(t / 3600.0, h_plus, lw=0.9, label=r"$h_+$")
     axes[0, 0].plot(t / 3600.0, h_cross, lw=0.9, label=r"$h_\times$")
@@ -597,7 +601,7 @@ def plot_outputs(
         ax.set_xlabel(r"$f$ [Hz]")
         ax.set_ylabel(rf"$|\tilde{{{channel}}}(f)|/f^2$ [s$^3$]")
         ax.grid(alpha=0.25)
-        ax.legend(loc="best", fontsize=8)
+        ax.legend(loc="best", fontsize=12)
 
     rel_a = np.abs(spectra["A_static_fd"] - spectra["A_realistic_td"]) / np.maximum(
         np.abs(spectra["A_realistic_td"]), eps

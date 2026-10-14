@@ -91,20 +91,14 @@ def link_fd_polarization_response(
     arm_m = np.linalg.norm(delta, axis=1)
     n = delta / arm_m[:, None]
     arm_s = arm_m / C_SI
-    k_dot_n = n @ k
-    kx_rec_s = x_rec @ k / C_SI
-    kx_em_s = x_em @ k / C_SI
-
-    phase_em = np.exp(
-        2j
-        * np.pi
-        * freqs[np.newaxis, :]
-        * (arm_s[:, np.newaxis] + kx_em_s[:, np.newaxis])
+    phase_delay_s = 0.5 * arm_s * np.sum((n - k) ** 2, axis=1)
+    phase_center_s = x_rec @ k / C_SI + 0.5 * phase_delay_s
+    frequency = freqs[np.newaxis, :]
+    transfer = (
+        2j * np.pi * arm_s[:, np.newaxis] * frequency
+        * np.exp(2j * np.pi * frequency * phase_center_s[:, np.newaxis])
+        * np.sinc(frequency * phase_delay_s[:, np.newaxis])
     )
-    phase_rec = np.exp(
-        2j * np.pi * freqs[np.newaxis, :] * kx_rec_s[:, np.newaxis]
-    )
-    transfer = (phase_em - phase_rec) / (1.0 - k_dot_n)[:, np.newaxis]
     return {
         name: 0.5 * np.einsum("li,ij,lj->l", n, tensor, n)[:, np.newaxis]
         * transfer

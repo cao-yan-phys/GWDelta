@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -280,14 +279,11 @@ def display_scale(*arrays: np.ndarray) -> tuple[float, int]:
 
 def configure_latex_roman() -> None:
     import matplotlib.pyplot as plt
+    from plot_style import configure_latin_modern
 
-    use_tex = shutil.which("latex") is not None
+    configure_latin_modern()
     plt.rcParams.update(
         {
-            "font.family": "serif",
-            "font.serif": ["Computer Modern Roman", "CMU Serif", "DejaVu Serif"],
-            "mathtext.fontset": "cm",
-            "text.usetex": use_tex,
             "font.size": 10.0,
             "axes.labelsize": 11.0,
             "legend.fontsize": 9.0,
@@ -295,8 +291,6 @@ def configure_latex_roman() -> None:
             "ytick.labelsize": 9.0,
         }
     )
-    if use_tex:
-        plt.rcParams["text.latex.preamble"] = r"\usepackage{amsmath}"
 
 
 def json_default(value):

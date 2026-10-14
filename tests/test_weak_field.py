@@ -12,6 +12,7 @@ from gwdelta import (
     SampledOrbits,
     SmoothVaidyaMassLoss,
     ConstantVelocityPointMass,
+    TestMassPerturbation,
     WeakFieldLinkResponse,
     build_link_geometry,
     link_fd_polarization_response,
@@ -105,6 +106,42 @@ class UniformTimePotential:
         )
 
 
+class PureGaugeMetric:
+    def __init__(self) -> None:
+        self.angular_frequency = 2.0 * np.pi * 0.041
+        self.amplitude = 1.0e-7
+        self.spatial_phase = np.asarray([0.31, -0.52, 0.29])
+        self.spatial_shift = np.asarray([0.73, -0.43, 0.21])
+        shift_covector = np.r_[-0.41, self.spatial_shift]
+        phase_gradient = np.r_[1.0, -self.spatial_phase]
+        gradient = np.outer(phase_gradient, shift_covector)
+        self.metric_tensor = -(gradient + gradient.T)
+
+    def phase(self, t_s, x_m):
+        return self.angular_frequency * (t_s - x_m @ self.spatial_phase / C_SI)
+
+    def shift_rate(self, t_s, x_m):
+        return self.amplitude * np.cos(self.phase(t_s, x_m))
+
+    def shift_acceleration(self, t_s, x_m):
+        return (
+            -self.angular_frequency * self.amplitude * np.sin(self.phase(t_s, x_m))
+        )
+
+    def _scaled_metric(self, scale) -> MetricValues:
+        return MetricValues(
+            psi=-0.5 * self.metric_tensor[0, 0] * scale,
+            xi=scale[..., None] * self.metric_tensor[0, 1:],
+            h=scale[..., None, None] * self.metric_tensor[1:, 1:],
+        )
+
+    def metric(self, t_s, x_m) -> MetricValues:
+        return self._scaled_metric(self.shift_rate(t_s, x_m))
+
+    def time_derivative(self, t_s, x_m) -> MetricValues:
+        return self._scaled_metric(self.shift_acceleration(t_s, x_m))
+
+
 class NumericalConstantVelocityPointMass:
     def __init__(self, source: ConstantVelocityPointMass) -> None:
         self.source = source
@@ -129,6 +166,46 @@ class WeakFieldTests(unittest.TestCase):
             np.linspace(0.0, 2000.0, 41), UniformTimePotential(2.0e-12)
         )
         np.testing.assert_allclose(result.as_numpy()["direct"], 0.0, atol=2.0e-25)
+
+    def test_spacetime_pure_gauge_cancels_with_endpoint_motion(self) -> None:
+        field = PureGaugeMetric()
+        times = np.linspace(40.0, 240.0, 53)
+        support = np.r_[0.0, times]
+        shift_velocity = C_SI * field.spatial_shift
+
+        def velocity(t_s):
+            rate = field.shift_rate(t_s[:, None], self.positions)
+            return rate[..., None] * shift_velocity
+
+        motion = TestMassPerturbation(
+            t=support,
+            acceleration_m_s2=(
+                field.shift_acceleration(support[:, None], self.positions)[..., None]
+                * shift_velocity
+            ),
+            delta_velocity_m_s=velocity(support),
+            velocity_evaluator=velocity,
+        )
+        engine = WeakFieldLinkResponse(
+            orbits=self.orbits, quadrature_order=16, force_backend="cpu"
+        )
+        response = engine.compute(times, field, delta_velocity_m_s=motion)
+        result = response.as_numpy()
+
+        receivers = np.asarray([0, 1, 2, 0, 2, 1])
+        emitters = np.asarray([1, 2, 0, 2, 1, 0])
+        chord = self.positions[receivers] - self.positions[emitters]
+        length = np.linalg.norm(chord, axis=1)
+        emission = times[None, :] - length[:, None] / C_SI
+        rate_difference = field.shift_rate(times[None, :], self.positions[receivers, None])
+        rate_difference -= field.shift_rate(emission, self.positions[emitters, None])
+        projected_shift = (chord / length[:, None]) @ field.spatial_shift
+        expected_direct = projected_shift[:, None] * rate_difference
+
+        self.assertTrue(np.all(np.max(np.abs(expected_direct), axis=1) > 1.0e-8))
+        np.testing.assert_allclose(result["direct"], expected_direct, atol=2.0e-19, rtol=0.0)
+        np.testing.assert_allclose(result["worldline"], -expected_direct, atol=2.0e-19, rtol=0.0)
+        np.testing.assert_allclose(result["total"], 0.0, atol=2.0e-19, rtol=0.0)
 
     def test_endpoint_velocity_term_uses_receiver_emitter_order(self) -> None:
         engine = WeakFieldLinkResponse(

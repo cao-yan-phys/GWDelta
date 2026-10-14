@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import minimize_scalar
 
-from .fd_response import C_SI, DEFAULT_LINKS, TAIJI_ARM_M
+from .fd_response import C_SI, DEFAULT_LINKS, TAIJI_ARM_M, sky_basis
 from .orbits import LINEAR_INTERP_TIMESTEP, build_orbit_arrays, SampledOrbits
 
 
@@ -46,6 +46,47 @@ def standard_detector_frame_positions(arm_m: float = TAIJI_ARM_M) -> np.ndarray:
     return float(arm_m) / np.sqrt(3.0) * np.column_stack(
         [np.cos(2.0 * sigma), np.sin(2.0 * sigma), np.zeros(3)]
     )
+
+
+def detector_to_ssb(
+    positions_m: np.ndarray,
+    *,
+    theta: float,
+    phi: float,
+    psi: float = 0.0,
+    arrival_time_s: float = 0.0,
+) -> tuple[float, float, float, float]:
+    positions = np.asarray(positions_m, dtype=float)
+    if positions.shape != (3, 3) or not np.all(np.isfinite(positions)):
+        raise ValueError("positions_m must contain three finite SSB spacecraft positions")
+    if not np.all(np.isfinite((theta, phi, psi, arrival_time_s))) or not 0 <= theta <= np.pi:
+        raise ValueError("angles and time must be finite, with theta in [0, pi]")
+
+    baseline = positions[0] - positions[1]
+    to_third = positions[2] - positions[1]
+    length = np.linalg.norm(baseline)
+    scale = max(length, np.linalg.norm(to_third))
+    tolerance = 32.0 * np.finfo(float).eps
+    if length <= tolerance * scale:
+        raise ValueError("the spacecraft positions must form a nondegenerate triangle")
+    x_axis = baseline / length
+    normal = np.cross(x_axis, to_third)
+    height = np.linalg.norm(normal)
+    if height <= tolerance * scale:
+        raise ValueError("the spacecraft positions must form a nondegenerate triangle")
+    z_axis = normal / height
+    rotation = np.column_stack((x_axis, np.cross(z_axis, x_axis), z_axis))
+
+    k, u, v = sky_basis(phi, np.pi / 2.0 - theta)
+    source = -(rotation @ k)
+    projected = np.hypot(source[0], source[1])
+    lam = 0.0 if projected <= tolerance else np.arctan2(source[1], source[0]) % (2.0 * np.pi)
+    beta = np.arctan2(source[2], projected)
+    _, u_ssb, v_ssb = sky_basis(lam, beta)
+    axis = rotation @ (np.cos(psi) * u + np.sin(psi) * v)
+    psi_ssb = np.arctan2(axis @ v_ssb, axis @ u_ssb) % np.pi
+    t_ssb = arrival_time_s + source @ positions.mean(axis=0) / C_SI
+    return float(lam), float(beta), float(psi_ssb), float(t_ssb)
 
 
 def analytic_ssb_rotation_matrix(eta: float | np.ndarray, phi0: float) -> np.ndarray:
@@ -272,6 +313,7 @@ def make_dynamic_equal_arm_orbits_from_reference(
 __all__ = [
     "DynamicOrbitMatch",
     "StaticOrbitMatch",
+    "detector_to_ssb",
     "RAW_TO_STANDARD_LTT",
     "RAW_TO_STANDARD_SC",
     "SIDEREAL_YEAR_S",

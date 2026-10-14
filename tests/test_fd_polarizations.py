@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 
 from gwdelta import (
+    C_SI,
     POLARIZATION_NAMES,
     StaticTaijiFDResponse,
     link_fd_polarization_response,
@@ -13,6 +14,7 @@ from gwdelta import (
     sky_basis,
     static_taiji_positions,
 )
+from gwdelta.null_response import xyz_null_response
 
 
 class StaticPolarizationResponseTests(unittest.TestCase):
@@ -52,6 +54,38 @@ class StaticPolarizationResponseTests(unittest.TestCase):
         self.assertTrue(
             all(response.shape == (6, len(frequency)) for response in responses.values())
         )
+
+    def test_link_response_at_and_near_alignment(self) -> None:
+        frequency = np.array([0.0, 1.0e-4, 3.0e-3, 3.0e-2])
+        receiver = np.array([1.5e11, -3.0e10, 1.0e10])
+        arm_m = 3.0e9
+        positions = receiver + np.array([[0.0, 0.0, 0.0], [arm_m, 0.0, 0.0], [1.0e9, 2.5e9, 0.0]])
+        with np.errstate(divide="raise", invalid="raise"):
+            aligned, nearby = [
+                link_fd_polarization_response(frequency, lam=0.0, beta=beta, positions_m=positions)
+                for beta in (0.0, 1.0e-9)
+            ]
+        for name in POLARIZATION_NAMES:
+            self.assertTrue(np.all(np.isfinite(aligned[name])))
+            self.assertTrue(np.all(np.isfinite(nearby[name])))
+            np.testing.assert_array_equal(aligned[name][:, 0], 0.0)
+            if name != "longitudinal":
+                np.testing.assert_array_equal(aligned[name][0], 0.0)
+        for beta, result in ((0.0, aligned), (1.0e-9, nearby)):
+            k, _, _ = sky_basis(0.0, beta)
+            expected = (np.sqrt(2.0) * 1j * np.pi * frequency * arm_m / C_SI
+                        * np.exp(2j * np.pi * frequency * (receiver @ k) / C_SI))
+            np.testing.assert_allclose(result["longitudinal"][0], expected, rtol=3.0e-14, atol=0.0)
+
+    def test_aligned_null_returns_invalid_bins_without_svd_error(self) -> None:
+        frequency = np.array([0.0, 1.0e-3, 3.0e-3, 9.0e-3])
+        positions = np.array([[0.0, 0.0, 0.0], [3.0e9, 0.0, 0.0], [1.0e9, 2.5e9, 0.0]])
+        with np.errstate(divide="raise", invalid="raise"):
+            aligned = xyz_null_response(frequency, positions_m=positions, lam=0.0, beta=0.0)
+            off_plane = xyz_null_response(frequency, positions_m=positions, lam=0.1, beta=0.2)
+        np.testing.assert_array_equal(aligned.valid, False)
+        self.assertTrue(np.all(np.isnan(aligned.weights)))
+        np.testing.assert_array_equal(off_plane.valid, [False, True, True, True])
 
     def test_static_tdi_accepts_mixed_polarizations(self) -> None:
         frequency = np.linspace(5.0e-4, 3.0e-3, 11)
