@@ -16,7 +16,7 @@ The adopted Fourier convention is $\widetilde X(f)=\int X(t)e^{2\pi ift}dt$. Bel
 
 ## Examples
 
-### Example 1
+### SMBHB merger
 
 The example below compares three Taiji response calculations for a precessing quasi-circular SMBHB waveform generated with `SEOBNRv5PHM` (including null displacement memory from all $l=2$ modes computed perturbatively):
 
@@ -30,7 +30,7 @@ The example below compares three Taiji response calculations for a precessing qu
 <img src="figures/taiji_ae_time_frequency.png" alt="Taiji A/E time-frequency map" width="600">
 </p>
 
-### Example 2
+### Stellar-mass BBH merger
 
 The example below compares four LISA TDI2 response calculations for nonprecessing quasi-circular stellar-mass BBH $(2,0)$- and $(3,0)$-mode waveforms generated with `NRHybSur3dq8_CCE`.
 
@@ -41,7 +41,7 @@ The analytic responses are calculated using (I) FFT $[\dot h_{l,0}]/(-2\pi i f)$
 <img src="figures/lisa_stellar_bbh_cce_h30_tdi2.png" width="49%">
 </p>
 
-### Example 3
+### Slow inspiral
 
 The example below compares two LISA TDI2 response calculations for a one-year nonspinning eccentric comparable-mass compact-binary waveform generated with an analytic kludge (AK) model. A PN waveform aligned to the same initial conditions is included as a diagnostic reference.
 
@@ -55,7 +55,7 @@ Run `python examples/lisa_ak_tdi2_1yr_demo.py --waveform-npz waveform.npz` with 
 
 ![One-year AK LISA A-channel zoom](figures/lisa_ak_tdi2_1yr_demo_A_zoom.png)
 
-### Example 4
+### Observation in a network
 
 The script below computes the $A,E$-channel SNR of a monochromatic elliptically polarized source with time-domain TDI2 responses and the built-in instrumental-noise PSDs:
 
@@ -122,7 +122,7 @@ A_lisa = response["lisa"].channels["A"]
 E_lisa = response["lisa"].channels["E"]
 ```
 
-### Example 5
+### Solar oscillation
 
 The example below computes the second-generation $A,E$ signals and one-year SNRs produced by an oscillating component of the Sun's mass quadrupole moment with a realistic LISA orbit.
 
@@ -132,7 +132,7 @@ For a one-year observation, the LISA TDI2 instrumental-noise PSD in the SEA give
 
 ![Solar-quadrupole response with a realistic LISA orbit](figures/lisa_solar_quadrupole_snr_demo.png)
 
-### Example 6
+### Constant-velocity point mass
 
 The example below computes the second-generation $A,E$ signals of a constant-velocity point mass with a realistic LISA orbit, separating the photon-propagation and endpoint-velocity contributions [warning: the perturbed orbit is not fully taken into account].
 
@@ -142,7 +142,7 @@ To avoid an interpolation residual larger than the required accuracy for this ex
 
 ![Constant-velocity point-mass response with a realistic LISA orbit](figures/lisa_constant_velocity_point_mass_demo.png)
 
-### Example 7
+### Soft-signal templates
 
 `soft_template.spectrum()` returns the frequency-domain waveform template for soft signals of displacement, velocity, and integrated-displacement memory (see [arXiv:2603.28689](https://arxiv.org/abs/2603.28689)). The following figure (`taiji_soft_template_snr.py`) compares $d\rho_{A+E}^2/d\ln f$ from the first-generation $A,E$ channels in the SEA, with each curve normalized to its peak, for normal incidence of the GW burst on Taiji. The squared optimal SNR is proportional to the area under each curve.
 
@@ -150,12 +150,20 @@ To avoid an interpolation residual larger than the required accuracy for this ex
 <img src="figures/taiji_soft_template_snr.png" alt="Taiji SNR-squared density for three soft-memory templates" style="zoom: 33%;" />
 </p>
 
-### Example 8
+### Soft-signal injection
 
 This example injects a soft displacement-memory signal into the [TDCII2.3 training set](https://zenodo.org/records/17538642/files/TDCII2.3.h5) (see [`Taiji-Data-Challenge-II-Docs-Links`](https://github.com/TriangleDataCenter/Taiji-Data-Challenge-II-Docs-Links)), which contains instrumental noise and MBHB signals but no Galactic binary signals. The second-generation $A,E$ signals (top panel) are computed with the numerical Taiji orbit and downsampled to the background cadence of 5 s. The signal is scaled to an optimal SNR of 8. The gray curves in the top panel show the background. The bottom panel shows the matched-filter SNR before and after injection, with sky position and polarization fixed. The horizontal axis shows trial SSB arrival times $\tau$ relative to the injected arrival time $t_*$ (dotted line).
 
 <p align="center">
 <img src="figures/taiji_tdc_soft_injection.png" width="650">
+</p>
+
+### Squeezed GW
+
+Gravitational waves need not be in coherent states, and their quantum state (in principle) can affect the statistics of the interferometric response. The figure below shows the phase variances and symmetrized cross-covariance of the second-generation $A,E$ signals due to a plane GW with frequency $f=20\,\text{mHz}$ in a squeezed vacuum state (with a squeezing parameter of $r=0.5$), normalized by the sum of the two single-mode vacuum variances, for a static unequal-arm LISA constellation.
+
+<p align="center">
+<img src="figures/lisa_squeezed_tdi.png" width="650">
 </p>
 
 ## General Metric-Perturbation Response
@@ -175,7 +183,7 @@ To linear order in the metric perturbation $h_{ab}=g_{ab}-\eta_{ab}$, $R_{abcd}\
 \partial_d \partial_a h_{bc}
 -
 \partial_c \partial_a h_{bd}
-\right)$, and $R_{0i0j}\approx-\frac{1}{2}\ddot H_{ij}+\partial_i\partial_j\Psi+\frac{1}{2}(\dot\Xi_{i,j}+\dot\Xi_{j,i})$. Possible gauge choices include the Poisson gauge ($H_{ij}=2\Phi\delta_{ij}+h_{ij}^\text{TT}$, $\partial_i \Xi_i=\partial_i h_{ij}^\text{TT}=\delta_{ij}h_{ij}^\text{TT}=0$), synchronous gauge ($h_{0a}=0$), harmonic gauge ($\partial^ah_{ab}-\frac{1}{2}\partial_b{h^a}_a=0$), and any other gauge related by a linearized diffeomorphism ($h_{ab}\mapsto h_{ab}+\partial_a \xi_b+\partial_b\xi_a$, for which $x^a\mapsto x^a-\xi^a$). Here we do not need to make a special choice.
+\right)$, and $R_{0i0j}\approx-\frac{1}{2}\ddot H_{ij}+\partial_i\partial_j\Psi+\frac{1}{2}(\dot\Xi_{i,j}+\dot\Xi_{j,i})$. Possible gauge choices include the Poisson gauge ($H_{ij}=-2\Phi\delta_{ij}+h_{ij}^\text{TT}$, $\partial_i \Xi_i=\partial_i h_{ij}^\text{TT}=\delta_{ij}h_{ij}^\text{TT}=0$), synchronous gauge ($h_{0a}=0$), harmonic gauge ($\partial^ah_{ab}-\frac{1}{2}\partial_b{h^a}_a=0$), and any other gauge related by a linearized diffeomorphism ($h_{ab}\mapsto h_{ab}+\partial_a \xi_b+\partial_b\xi_a$, for which $x^a\mapsto x^a-\xi^a$). Here we do not need to make a special choice.
 
 For a link emitted by spacecraft $j$ at $(t_{\mathrm{e}},\mathbf x_{\mathrm{e}})$ and received by spacecraft $i$ at $(t_{\mathrm{r}},\mathbf x_{\mathrm{r}})$, define
 

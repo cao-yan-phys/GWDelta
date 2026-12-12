@@ -108,13 +108,13 @@ def make_figure(path, time_s, ae, lags, before, after, background):
     configure_latin_modern()
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.0, 4.8), layout="constrained")
     for samples, channel, color in zip(ae, "AE", ("#0072B2", "#D55E00")):
-        top.plot((time_s - EVENT_S) / 60, samples * 1e22, color=color, label=channel, lw=1.5)
+        top.plot((time_s - EVENT_S) / 60, samples * 1e22, color=color, label=f"${channel}$", lw=1.5)
     xlim = (-6, 2)
     t_background = (background.time_s - EVENT_S) / 60
     visible = (t_background >= xlim[0]) & (t_background <= xlim[1])
     for channel, samples, style in zip(background.channels, background.data, ("-", "--")):
         top.plot(t_background[visible], samples[visible] * 1e22, color="0.35",
-                 alpha=0.27, lw=0.9, ls=style, zorder=1, label=f"background ({channel})")
+                 alpha=0.27, lw=0.9, ls=style, zorder=1, label=f"background (${channel}$)")
     top.set(xlim=xlim, xlabel=r"$t-t_*\ [\mathrm{min}]$",
             ylabel=r"$U(t)\ [10^{-22}]$")
     top.legend(loc="upper right", ncols=2)
